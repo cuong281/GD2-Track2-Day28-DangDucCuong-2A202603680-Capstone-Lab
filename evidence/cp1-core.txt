@@ -1,0 +1,18 @@
+# CP1 Core - 2026-12-15T16:34:33+07:00
+PASS  pg_isready
+PASS  \dx có vector
+PASS  wal_level=logical
+PASS  Qdrant thiếu api-key -> 401
+PASS  Qdrant có api-key -> 200
+PASS  3 bucket S3 (lake, artifacts, langfuse)
+PASS  LiteLLM /health/liveliness
+PASS  LiteLLM key sai -> 401
+PASS  chat alias llm -> 'Chào'
+PASS  embed qua LiteLLM, số chiều = 384
+PASS  virtual key KEY_AGENT_API ngân sách 1.0 USD
+PASS  virtual key KEY_RESEARCH ngân sách 0.5 USD
+PASS  virtual key KEY_PIPELINE ngân sách 0.1 USD
+PASS   KEY_PIPELINE chỉ gọi được embed (chat bị chặn: 403 )
+PASS  embed có ghi spend (7 bản ghi)
+PASS  /metrics/ có 588 chuỗi litellm_*
+KẾT QUẢ: CP1 ĐẠT

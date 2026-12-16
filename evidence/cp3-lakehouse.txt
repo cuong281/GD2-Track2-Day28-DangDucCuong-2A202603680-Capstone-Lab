@@ -1,0 +1,16 @@
+# CP3 Lakehouse + Airflow - 2026-12-16T23:37:07+07:00
+PASS  2 DAG đã nạp (day28_data, day28_docs)
+PASS  đã có Gold công bố
+PASS  [1] sửa nguồn -> gold_version 0 -> 1 và /facts đổi sau 61s
+PASS  [2] DAG đỏ ở contract_check, silver_to_gold = upstream_failed
+PASS  [2] Gold KHÔNG đổi (version 1, credit_vnd 82000000)
+PASS  [2] có bản ghi quarantine (1)
+PASS  [2] sửa lại -> DAG xanh, Gold công bố version 2
+PASS  [3] khách mới C-9999 xuất hiện trong Gold
+PASS  [3] xóa khách -> biến mất khỏi Gold
+PASS  [4] chạy lại bronze 2 lần: số dòng 2511 -> 2511 (không đổi)
+PASS  [5] tài liệu đứng đầu thuộc nhóm tín dụng: ['DOC-CREDIT-01', 'DOC-CREDIT-11', 'DOC-CREDIT-12', 'DOC-CREDIT-02', 'DOC-CREDIT-13']
+INFO  DOC-CREDIT-03 (quy trình phê duyệt) KHÔNG nằm trong top 5
+PASS  lineage có đủ START/COMPLETE/FAIL (['COMPLETE', 'FAIL', 'START'])
+INFO  đã trả C-1002.credit_vnd về 81000000
+KẾT QUẢ: CP3 ĐẠT

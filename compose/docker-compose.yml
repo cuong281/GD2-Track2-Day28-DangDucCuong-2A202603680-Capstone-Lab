@@ -1,0 +1,289 @@
+name: vin-day28
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+x-airflow: &airflow
+  image: apache/airflow:2.11.1-python3.11
+  profiles: [data]
+  environment:
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_DB_PASSWORD}@postgres:5432/airflow
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY}
+    AIRFLOW__WEBSERVER__WORKERS: "2"
+    AIRFLOW__API__AUTH_BACKENDS: airflow.api.auth.backend.basic_auth
+    AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD}
+    PIPELINE_URL: http://pipeline:8000
+    PIPELINE_TOKEN: ${PIPELINE_TOKEN}
+  volumes: [ "../dags:/opt/airflow/dags:ro" ]
+  networks: [core-net]
+
+networks:
+  core-net: {}
+  agents-net: {}
+  models: { internal: true }
+
+volumes:
+  pgdata: {}
+  s3data: {}
+  qdrantdata: {}
+  kafkadata: {}
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    profiles: [core]
+    command: ["postgres","-c","wal_level=logical","-c","max_wal_senders=10","-c","max_replication_slots=10"]
+    environment:
+      POSTGRES_PASSWORD: ${PG_ADMIN_PASSWORD}
+      CDC_PASSWORD: ${CDC_PASSWORD}
+      INGEST_DB_PASSWORD: ${INGEST_DB_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+      AIRFLOW_DB_PASSWORD: ${AIRFLOW_DB_PASSWORD}
+      LITELLM_DB_PASSWORD: ${LITELLM_DB_PASSWORD}
+      LANGFUSE_DB_PASSWORD: ${LANGFUSE_DB_PASSWORD}
+      AGENT_DB_PASSWORD: ${AGENT_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../config/postgres/init:/docker-entrypoint-initdb.d:ro
+    mem_limit: 1g
+    networks: [core-net]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  # S3 tương thích (thay MinIO: image MinIO không còn kéo được). Ghim phiên bản.
+  minio:
+    image: chrislusf/seaweedfs:4.00
+    profiles: [core]
+    command: ["server","-dir=/data","-s3","-s3.port=8333","-ip.bind=0.0.0.0","-master.volumeSizeLimitMB=512"]
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+    ports: ["127.0.0.1:28103:8333"]
+    volumes: [ "s3data:/data" ]
+    mem_limit: 800m
+    networks: [core-net]
+    healthcheck:
+      test: ["CMD-SHELL","wget -q --spider http://localhost:9333/cluster/status || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  minio-init:
+    image: curlimages/curl:8.11.1
+    profiles: [core]
+    depends_on: { minio: { condition: service_healthy } }
+    environment:
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+    entrypoint: ["/bin/sh","-c"]
+    command:
+      - |
+        for b in lake artifacts langfuse; do
+          curl -s -o /dev/null -w "bucket $$b -> HTTP %{http_code}\n" -X PUT \
+            --aws-sigv4 "aws:amz:us-east-1:s3" --user "$$S3_ACCESS_KEY:$$S3_SECRET_KEY" http://minio:8333/$$b
+        done
+    restart: "no"
+    mem_limit: 64m
+    networks: [core-net]
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.3
+    profiles: [core]
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY}
+    ports: ["127.0.0.1:28107:6333"]
+    volumes: [ "qdrantdata:/qdrant/storage" ]
+    mem_limit: 1g
+    networks: [core-net, agents-net]
+    logging: *logging
+
+  # Embedding serving: máy chủ OpenAI /v1/embeddings (TEI, CPU), 384 chiều. Mạng nội bộ, không ra Internet.
+  embedding:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.8
+    profiles: [core]
+    command: ["--model-id","/models/paraphrase-multilingual-MiniLM-L12-v2","--port","80","--max-client-batch-size","64"]
+    environment:
+      HF_HUB_OFFLINE: "1"
+    volumes: [ "../models:/models:ro" ]
+    mem_limit: 2g
+    networks: [models]
+    healthcheck:
+      test: ["CMD-SHELL","curl -sf http://localhost:80/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    logging: *logging
+
+  litellm:
+    image: ghcr.io/berriai/litellm:v1.111.0
+    profiles: [core]
+    command: ["--config","/app/config.yaml","--port","4000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      embedding: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgresql://litellm:${LITELLM_DB_PASSWORD}@postgres:5432/litellm
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+      LITELLM_SALT_KEY: ${LITELLM_SALT_KEY}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+    volumes: [ "../config/litellm/config.yaml:/app/config.yaml:ro" ]
+    ports: ["127.0.0.1:28108:4000"]
+    mem_limit: 2g
+    networks: [core-net, agents-net, models]
+    healthcheck:
+      test: ["CMD-SHELL","python -c \"import urllib.request;urllib.request.urlopen('http://localhost:4000/health/liveliness')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+    logging: *logging
+
+  kafka:
+    image: apache/kafka:3.9.1
+    profiles: [data]
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx640m"
+    volumes: [ "kafkadata:/var/lib/kafka/data" ]
+    mem_limit: 1200m
+    networks: [core-net]
+    healthcheck:
+      test: ["CMD-SHELL","/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 20s
+    logging: *logging
+
+  connect:
+    image: quay.io/debezium/connect:3.2.0.Final
+    profiles: [data]
+    depends_on:
+      kafka: { condition: service_healthy }
+      postgres: { condition: service_healthy }
+    environment:
+      BOOTSTRAP_SERVERS: kafka:9092
+      GROUP_ID: "1"
+      CONFIG_STORAGE_TOPIC: connect_configs
+      OFFSET_STORAGE_TOPIC: connect_offsets
+      STATUS_STORAGE_TOPIC: connect_statuses
+      CONFIG_STORAGE_REPLICATION_FACTOR: "1"
+      OFFSET_STORAGE_REPLICATION_FACTOR: "1"
+      STATUS_STORAGE_REPLICATION_FACTOR: "1"
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx768m"
+    ports: ["127.0.0.1:28115:8083"]
+    mem_limit: 1300m
+    networks: [core-net]
+    healthcheck:
+      test: ["CMD-SHELL","curl -sf http://localhost:8083/connectors >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+    logging: *logging
+
+  register-cdc:
+    image: quay.io/debezium/connect:3.2.0.Final
+    profiles: [data]
+    depends_on: { connect: { condition: service_healthy } }
+    environment:
+      CDC_PASSWORD: ${CDC_PASSWORD}
+    entrypoint: ["/bin/sh","/register.sh"]
+    volumes: [ "../config/connect/register.sh:/register.sh:ro" ]
+    restart: "no"
+    mem_limit: 128m
+    networks: [core-net]
+
+  pipeline:
+    build: ../services/pipeline
+    image: vin-day28/pipeline:1
+    profiles: [data]
+    depends_on:
+      kafka: { condition: service_healthy }
+      minio: { condition: service_healthy }
+      postgres: { condition: service_healthy }
+      litellm: { condition: service_healthy }
+    environment:
+      S3_ENDPOINT: http://minio:8333
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+      KAFKA_BOOTSTRAP: kafka:9092
+      INGEST_DB_PASSWORD: ${INGEST_DB_PASSWORD}
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_API_KEY: ${QDRANT_API_KEY}
+      LITELLM_URL: http://litellm:4000
+      KEY_PIPELINE: ${KEY_PIPELINE}
+      PIPELINE_TOKEN: ${PIPELINE_TOKEN}
+    volumes:
+      - ../config/contracts:/config/contracts:ro
+      - ../data/docs:/data/docs:ro
+    ports: ["127.0.0.1:28116:8000"]
+    mem_limit: 2g
+    networks: [core-net]
+    healthcheck:
+      test: ["CMD-SHELL","python -c \"import urllib.request;urllib.request.urlopen('http://localhost:8000/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+    logging: *logging
+
+  airflow-init:
+    <<: *airflow
+    depends_on:
+      postgres: { condition: service_healthy }
+    entrypoint: ["/bin/bash","-c"]
+    command:
+      - 'airflow db migrate && airflow users create --username admin --password "$$AIRFLOW_ADMIN_PASSWORD" --firstname a --lastname d --role Admin --email admin@example.com'
+    restart: "no"
+    mem_limit: 1g
+
+  airflow:
+    <<: *airflow
+    depends_on:
+      airflow-init: { condition: service_completed_successfully }
+    command: webserver
+    ports: ["127.0.0.1:28102:8080"]
+    mem_limit: 1500m
+    healthcheck:
+      test: ["CMD","curl","-sf","http://localhost:8080/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 60s
+    logging: *logging
+
+  airflow-scheduler:
+    <<: *airflow
+    depends_on:
+      airflow-init: { condition: service_completed_successfully }
+      pipeline: { condition: service_healthy }
+    command: scheduler
+    mem_limit: 1500m
+    healthcheck:
+      test: ["CMD-SHELL",'airflow jobs check --job-type SchedulerJob --local']
+      interval: 30s
+      timeout: 20s
+      retries: 10
+      start_period: 40s
+    logging: *logging
