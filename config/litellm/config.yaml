@@ -21,3 +21,8 @@ litellm_settings:
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
   database_url: os.environ/DATABASE_URL
+# 3 MCP server sau MỘT endpoint /mcp; JWT người dùng được chuyển tiếp qua header x-mcp-<server>-authorization
+mcp_servers:
+  mcp_data:      { url: "http://mcp-data:8000/mcp",      transport: "http", allow_all_keys: true }
+  mcp_knowledge: { url: "http://mcp-knowledge:8000/mcp", transport: "http", allow_all_keys: true }
+  mcp_actions:   { url: "http://mcp-actions:8000/mcp",   transport: "http", allow_all_keys: true }

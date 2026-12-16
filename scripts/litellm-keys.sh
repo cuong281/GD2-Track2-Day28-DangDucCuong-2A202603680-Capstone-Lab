@@ -15,3 +15,4 @@ print(json.load(urllib.request.urlopen(r,timeout=30))['key'])")
 gen KEY_AGENT_API agent-api 1.0 '["llm","embed"]'
 gen KEY_RESEARCH research-agent 0.5 '["llm","embed"]'
 gen KEY_PIPELINE pipeline 0.1 '["embed"]'
+gen KEY_MCP_KNOWLEDGE mcp-knowledge 0.1 '["embed"]'
