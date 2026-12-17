@@ -2,7 +2,7 @@
 
 | Họ tên | MSSV | GitHub | Vai chính | Vai phụ |
 |---|---|---|---|---|
-|Đặng Đức Cương|2A202603680|[cuong2801](https://github.com/cuong281)|FullStack|FullStack|
+|Đặng Đức Cương|2A202603680|[cuong281](https://github.com/cuong281)|FullStack|FullStack|
 
 
 Vai gợi ý (nhóm 3 người gộp bớt, nhóm 6 người tách riêng):
