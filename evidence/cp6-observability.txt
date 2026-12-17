@@ -1,0 +1,62 @@
+# CP6 Quan sát - 2026-12-17T00:42:30+0700
+targets up 10 / 10
+rule day28:agent_availability:ratio_1h ok  
+rule day28:agent_latency_p95:5m ok  
+rule AgentAvailabilityLow ok inactive 
+rule AgentLatencyHigh ok inactive 
+rule PipelineStalled ok inactive 
+rule PipelineErrors ok inactive 
+rule ScrapeDown ok inactive 
+panel Target up/down [10]
+panel Phiên bản Gold [1]
+panel Giây từ lần công bố Gold [1]
+panel Độ trễ CDC [1]
+panel Nhịp tim bronze (giây trước) [1]
+panel Bước pipeline [10]
+panel Lượt chat theo kết quả [1]
+panel p95 agent và LiteLLM [1, 1]
+panel Chi phí LLM (USD, cộng dồn) [4]
+panel Token vào/ra [1, 1]
+panel Gọi công cụ MCP [7]
+panel Công cụ bị từ chối theo vai trò [1]
+panel Sandbox [1]
+panel Tác vụ A2A [1]
+panel Số điểm Qdrant [1]
+panel Alert đang bật [0]
+panels có dữ liệu 15 / 16
+# trace Langfuse (lượt chat lỗi 429 nên chưa có span công cụ của agent)
+Counter({'litellm-acompletion': 8, 'litellm-list_mcp_tools': 5, 'litellm-call_mcp_tool': 4, 'agent-chat': 2, 'litellm-aembedding': 2, 'GET /health': 2, 'GET /metrics': 2})
+analyst:cp6-a46346 analyst [('agent-chat', 'AGENT', 'ERROR'), ('model', 'CHAIN', 'ERROR'), ('ChatOpenAI', 'GENERATION', 'ERROR')]
+analyst:cp6-f562d8 analyst [('model', 'CHAIN', 'ERROR'), ('ChatOpenAI', 'GENERATION', 'ERROR'), ('agent-chat', 'AGENT', 'ERROR')]
+## Thử alert
+trước khi tắt: []
+đã tắt pipeline lúc 00:43:39
+## Thử alert (2026-12-17T17:34:02+0700)
+trước khi tắt: []
+đã tắt pipeline lúc 17:34:03
+sau 200s: [('PipelineStalled', '', 'firing'), ('ScrapeDown', 'pipeline', 'firing')]
+đã bật lại lúc 17:37:23
+sau khi bật lại 160s: []
+## RAM (docker stats)
+vin-day28-agent-api-1 153.4MiB / 512MiB
+vin-day28-airflow-1 815MiB / 1.465GiB
+vin-day28-airflow-scheduler-1 851.9MiB / 1.465GiB
+vin-day28-clickhouse-1 748.3MiB / 3GiB
+vin-day28-connect-1 1.027GiB / 1.27GiB
+vin-day28-embedding-1 1.029GiB / 2GiB
+vin-day28-grafana-1 142.3MiB / 512MiB
+vin-day28-kafka-1 410.4MiB / 1.172GiB
+vin-day28-langfuse-web-1 962.6MiB / 3GiB
+vin-day28-langfuse-worker-1 417.2MiB / 1.465GiB
+vin-day28-litellm-1 1.051GiB / 2GiB
+vin-day28-mcp-actions-1 56MiB / 384MiB
+vin-day28-mcp-data-1 52.06MiB / 384MiB
+vin-day28-mcp-knowledge-1 55.7MiB / 384MiB
+vin-day28-minio-1 162.7MiB / 800MiB
+vin-day28-pipeline-1 193.8MiB / 2GiB
+vin-day28-postgres-1 176MiB / 1GiB
+vin-day28-prometheus-1 64.23MiB / 512MiB
+vin-day28-qdrant-1 103.1MiB / 1GiB
+vin-day28-redis-1 11.65MiB / 256MiB
+vin-day28-research-agent-1 59.55MiB / 384MiB
+vin-day28-sandbox-runner-1 65.65MiB / 384MiB

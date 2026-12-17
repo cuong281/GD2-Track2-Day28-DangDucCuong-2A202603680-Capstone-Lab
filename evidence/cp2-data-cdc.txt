@@ -1,0 +1,12 @@
+# CP2 Dữ liệu và CDC - 2026-12-15T16:48:22+07:00
+PASS  bộ sinh xác định: 2 lần chạy cùng checksum 1d9c8f4c3fe5691a…
+PASS  đổi seed -> checksum khác
+PASS  Postgres: 200 khách / 2000 đơn / 300 yêu cầu
+PASS  không khách nào vượt trần phân khúc
+PASS  44 tài liệu chính sách (có DOC-VENDOR-07: có)
+PASS  Debezium connector + task RUNNING
+PASS  topic vin.crm.accounts: 202 sự kiện >= 200 dòng nguồn (snapshot đủ)
+PASS  topic vin.erp.orders: 2000 sự kiện >= 2000 dòng nguồn (snapshot đủ)
+PASS  topic vin.erp.credit_requests: 300 sự kiện >= 300 dòng nguồn (snapshot đủ)
+PASS  sửa credit_vnd -> sự kiện CDC sau 2 giây
+KẾT QUẢ: CP2 ĐẠT

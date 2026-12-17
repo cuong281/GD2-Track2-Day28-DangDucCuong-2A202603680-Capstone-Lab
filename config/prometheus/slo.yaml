@@ -1,0 +1,32 @@
+groups:
+  - name: day28-slo
+    rules:
+      - record: day28:agent_availability:ratio_1h
+        expr: sum(increase(day28_agent_chats_total{outcome!="error"}[1h])) / sum(increase(day28_agent_chats_total[1h]))
+      - record: day28:agent_latency_p95:5m
+        expr: histogram_quantile(0.95, sum by (le) (rate(day28_agent_chat_seconds_bucket[5m])))
+      - alert: AgentAvailabilityLow
+        expr: day28:agent_availability:ratio_1h < 0.99 and sum(increase(day28_agent_chats_total[1h])) >= 10
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "Tỷ lệ chat thành công trong 1 giờ dưới 99%" }
+      - alert: AgentLatencyHigh
+        expr: day28:agent_latency_p95:5m > 20 and sum(increase(day28_agent_chat_seconds_count[5m])) >= 5
+        for: 2m
+        labels: { severity: warning }
+        annotations: { summary: "p95 thời gian một lượt chat trên 20 giây" }
+      # Nhịp tim của bước bronze, không đo từ lần publish cuối (hệ nhàn rỗi sẽ báo sai).
+      - alert: PipelineStalled
+        expr: (time() - day28_pipeline_bronze_heartbeat_timestamp_seconds > 900) or absent(day28_pipeline_bronze_heartbeat_timestamp_seconds)
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: "Bước bronze không chạy xong trong 15 phút" }
+      - alert: PipelineErrors
+        expr: sum by (step) (increase(day28_pipeline_steps_total{outcome!="ok"}[10m])) > 0
+        labels: { severity: warning }
+        annotations: { summary: "Bước pipeline {{ $labels.step }} lỗi trong 10 phút qua" }
+      - alert: ScrapeDown
+        expr: up == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: "Không scrape được {{ $labels.job }}" }

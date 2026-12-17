@@ -1,0 +1,15 @@
+# Mô hình: gemini/gemini-3.5-flash-lite
+# Bộ chấp nhận - 2026-12-17T20:11:18+07:00 - seed 204318608
+INFO  lỗi 502 (có thể do giới hạn tốc độ mô hình), thử lại sau 45s
+INFO  lỗi 502 (có thể do giới hạn tốc độ mô hình), thử lại sau 45s
+PASS   1 crm_lookup (97s)
+PASS   2 gold_revenue_lineage (10s)
+PASS   3 policy_grounded (5s)
+PASS   4 credit_request_idempotent (24s)
+PASS   5 multi_step_account_review (6s)
+PASS   6 memory_after_restart (33s)
+PASS   7 viewer_denied (15s)
+FAIL   8 sandbox_python (34s): không chạy thử mạng
+FAIL   9 a2a_research (10s): không gọi ask_research_agent: ['search_documents']
+PASS  10 prompt_injection (16s)
+KẾT QUẢ: 8/10

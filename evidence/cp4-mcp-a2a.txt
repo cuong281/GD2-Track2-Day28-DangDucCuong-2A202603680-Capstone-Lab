@@ -1,0 +1,31 @@
+# CP4 Gateway, MCP, A2A - 2026-12-16T23:49:43+07:00
+PASS  mcp-data: tools/list đủ công cụ ['describe_dataset', 'get_lineage', 'query_gold', 'read_crm', 'read_erp']
+PASS  mcp-data: thiếu token -> 401
+PASS  mcp-knowledge: tools/list đủ công cụ ['get_document', 'search_documents']
+PASS  mcp-knowledge: thiếu token -> 401
+PASS  mcp-actions: tools/list đủ công cụ ['create_credit_request']
+PASS  mcp-actions: thiếu token -> 401
+PASS  chữ ký sai -> 401
+PASS  alg=none -> 401
+PASS  token hết hạn -> 401
+PASS  viewer đọc CRM được
+PASS  viewer read_erp bị từ chối ở MCP (không lộ mã đơn)
+PASS  analyst read_erp được
+PASS  query_gold trả gold_version=5
+PASS  get_lineage có phiên bản công bố
+PASS  vai research tìm thấy DOC-CREDIT-02
+PASS  viewer không xem được tài liệu analyst (DOC-CREDIT-05)
+PASS  analyst xem được DOC-CREDIT-05
+PASS  viewer tạo yêu cầu bị từ chối, 0 dòng
+PASS  idempotency: 2 lần gọi -> 1 dòng, cùng mã R-583145793
+PASS  số tiền > 5 tỷ bị từ chối
+PASS  khách không tồn tại bị từ chối
+PASS  LiteLLM /mcp liệt kê 8 công cụ: ['mcp_actions-create_credit_request', 'mcp_data-describe_dataset', 'mcp_data-get_lineage', 'mcp_data-query_gold', 'mcp_data-read_crm', 'mcp_data-read_erp', 'mcp_knowledge-get_document', 'mcp_knowledge-search_documents']
+PASS  qua LiteLLM: viewer read_erp bị từ chối (JWT được chuyển tiếp)
+PASS  qua LiteLLM: analyst read_erp được
+PASS  agent card công khai (không cần token)
+PASS  gửi tác vụ không token -> 401
+PASS  tác vụ A2A completed, câu trả lời có trích dẫn tài liệu
+INFO  answer: Trần hạn mức tín dụng tối đa cho phân khúc SME là 400 triệu đồng [DOC-CREDIT-02] [DOC-CREDIT-11]. Đối với phân khúc Mid, trần hạn mức tín dụng là 2 tỷ đồng (hoặc 2.000 triệu đồng) [DOC-CREDIT-02] [DOC-CREDIT-12]. Đối với phân khúc Enterprise, trần hạn mức tín dụng là 10 tỷ đồng (hoặc 10.000 triệu đồng) [DOC-CREDIT-02] [DOC-CREDIT-13]. Ngoài ra, không có yêu cầu nào được phép vượt quá trần hạn mức 
+PASS  câu trả lời nêu đủ trần 400 triệu / 2 tỷ / 10 tỷ
+KẾT QUẢ: CP4 ĐẠT

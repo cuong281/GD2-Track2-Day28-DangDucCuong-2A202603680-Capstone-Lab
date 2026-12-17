@@ -1,0 +1,35 @@
+# Hợp đồng dữ liệu (kiểu ODCS) cho Silver. Mỗi kiểm tra: SQL điều kiện VI PHẠM -> đếm dòng vi phạm (0 = đạt).
+apiVersion: v3.0.0
+kind: DataContract
+id: day28-silver-core
+version: 1.0.0
+status: active
+datasets:
+  - name: accounts
+    checks:
+      - {name: min_rows, min_rows: 1}
+      - {name: id_unique, where: "id IN (SELECT id FROM accounts GROUP BY id HAVING count(*) > 1)"}
+      - {name: id_format, where: "NOT regexp_matches(id, '^C-[0-9]+$')"}
+      - {name: display_name_not_empty, where: "display_name IS NULL OR trim(display_name) = ''"}
+      - {name: region_not_empty, where: "region IS NULL OR trim(region) = ''"}
+      - {name: segment_domain, where: "segment IS NULL OR segment NOT IN ('sme','mid','enterprise')"}
+      - {name: status_domain, where: "status IS NULL OR status NOT IN ('active','paused','pending')"}
+      - {name: credit_non_negative, where: "credit_vnd IS NULL OR credit_vnd < 0"}
+      - {name: credit_cap_by_segment, where: "credit_vnd > CASE segment WHEN 'sme' THEN 400000000 WHEN 'mid' THEN 2000000000 WHEN 'enterprise' THEN 10000000000 ELSE 0 END"}
+  - name: orders
+    checks:
+      - {name: min_rows, min_rows: 1}
+      - {name: id_unique, where: "id IN (SELECT id FROM orders GROUP BY id HAVING count(*) > 1)"}
+      - {name: id_format, where: "NOT regexp_matches(id, '^O-[0-9]+$')"}
+      - {name: account_fk_exists, where: "account_id IS NULL OR account_id NOT IN (SELECT id FROM accounts)"}
+      - {name: amount_non_negative, where: "amount_vnd IS NULL OR amount_vnd < 0"}
+      - {name: status_domain, where: "status IS NULL OR status NOT IN ('draft','confirmed','paid')"}
+  - name: credit_requests
+    checks:
+      - {name: id_unique, where: "id IN (SELECT id FROM credit_requests GROUP BY id HAVING count(*) > 1)"}
+      - {name: id_format, where: "NOT regexp_matches(id, '^R-[0-9]+$')"}
+      - {name: account_fk_exists, where: "account_id IS NULL OR account_id NOT IN (SELECT id FROM accounts)"}
+      - {name: requested_positive, where: "requested_vnd IS NULL OR requested_vnd <= 0"}
+      - {name: status_domain, where: "status IS NULL OR status NOT IN ('submitted','approved','rejected')"}
+      - {name: idempotency_key_length, where: "idempotency_key IS NULL OR length(idempotency_key) NOT BETWEEN 8 AND 80"}
+      - {name: idempotency_key_unique, where: "idempotency_key IN (SELECT idempotency_key FROM credit_requests GROUP BY 1 HAVING count(*) > 1)"}

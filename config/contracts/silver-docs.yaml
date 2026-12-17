@@ -1,0 +1,15 @@
+apiVersion: v3.0.0
+kind: DataContract
+id: day28-silver-docs
+version: 1.0.0
+status: active
+datasets:
+  - name: documents
+    checks:
+      - {name: min_rows, min_rows: 1}
+      - {name: id_unique, where: "id IN (SELECT id FROM documents GROUP BY id HAVING count(*) > 1)"}
+      - {name: id_format, where: "NOT regexp_matches(id, '^DOC-[A-Z]+-[0-9]+$')"}
+      - {name: title_not_empty, where: "title IS NULL OR trim(title) = ''"}
+      - {name: content_not_empty, where: "content IS NULL OR trim(content) = ''"}
+      - {name: category_domain, where: "category IS NULL OR category NOT IN ('credit','order','data','ops','privacy','agent','vendor')"}
+      - {name: min_role_domain, where: "min_role IS NULL OR min_role NOT IN ('viewer','analyst','admin')"}
