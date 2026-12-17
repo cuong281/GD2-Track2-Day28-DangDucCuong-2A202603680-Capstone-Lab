@@ -1,0 +1,77 @@
+# CP1 Core - 2026-12-17T20:37:40+07:00
+PASS  pg_isready
+PASS  \dx có vector
+PASS  wal_level=logical
+PASS  Qdrant thiếu api-key -> 401
+PASS  Qdrant có api-key -> 200
+PASS  3 bucket S3 (lake, artifacts, langfuse)
+PASS  LiteLLM /health/liveliness
+PASS  LiteLLM key sai -> 401
+PASS  chat alias llm -> 'Chào'
+PASS  embed qua LiteLLM, số chiều = 384
+PASS  virtual key KEY_AGENT_API ngân sách 1.0 USD
+PASS  virtual key KEY_RESEARCH ngân sách 0.5 USD
+PASS  virtual key KEY_PIPELINE ngân sách 0.1 USD
+PASS   KEY_PIPELINE chỉ gọi được embed (chat bị chặn: 403 )
+PASS  embed có ghi spend (41 bản ghi)
+PASS  /metrics/ có 1049 chuỗi litellm_*
+KẾT QUẢ: CP1 ĐẠT
+# CP2 Dữ liệu và CDC - 2026-12-17T20:37:43+07:00
+PASS  bộ sinh xác định: 2 lần chạy cùng checksum 1d9c8f4c3fe5691a…
+PASS  đổi seed -> checksum khác
+PASS  Postgres: 200 khách / 2000 đơn / 300 yêu cầu
+PASS  không khách nào vượt trần phân khúc
+PASS  44 tài liệu chính sách (có DOC-VENDOR-07: có)
+PASS  Debezium connector + task RUNNING
+PASS  topic vin.crm.accounts: 222 sự kiện >= 200 dòng nguồn (snapshot đủ)
+PASS  topic vin.erp.orders: 2000 sự kiện >= 2000 dòng nguồn (snapshot đủ)
+PASS  topic vin.erp.credit_requests: 318 sự kiện >= 300 dòng nguồn (snapshot đủ)
+PASS  sửa credit_vnd -> sự kiện CDC sau 2 giây
+KẾT QUẢ: CP2 ĐẠT
+# CP3 Lakehouse + Airflow - 2026-12-17T20:37:56+07:00
+PASS  2 DAG đã nạp (day28_data, day28_docs)
+PASS  đã có Gold công bố
+PASS  [1] sửa nguồn -> gold_version 12 -> 13 và /facts đổi sau 15s
+PASS  [2] DAG đỏ ở contract_check, silver_to_gold = upstream_failed
+PASS  [2] Gold KHÔNG đổi (version 13, credit_vnd 82000000)
+PASS  [2] có bản ghi quarantine (3)
+PASS  [2] sửa lại -> DAG xanh, Gold công bố version 14
+PASS  [3] khách mới C-9999 xuất hiện trong Gold
+PASS  [3] xóa khách -> biến mất khỏi Gold
+PASS  [4] chạy lại bronze 2 lần: số dòng 2549 -> 2549 (không đổi)
+PASS  [5] tài liệu đứng đầu thuộc nhóm tín dụng: ['DOC-CREDIT-01', 'DOC-CREDIT-11', 'DOC-CREDIT-12', 'DOC-CREDIT-02', 'DOC-CREDIT-13']
+INFO  DOC-CREDIT-03 (quy trình phê duyệt) KHÔNG nằm trong top 5
+PASS  lineage có đủ START/COMPLETE/FAIL (['COMPLETE', 'FAIL', 'START'])
+INFO  đã trả C-1002.credit_vnd về 81000000
+KẾT QUẢ: CP3 ĐẠT
+# CP4 Gateway, MCP, A2A - 2026-12-17T20:43:32+07:00
+PASS  mcp-data: tools/list đủ công cụ ['describe_dataset', 'get_lineage', 'query_gold', 'read_crm', 'read_erp']
+PASS  mcp-data: thiếu token -> 401
+PASS  mcp-knowledge: tools/list đủ công cụ ['get_document', 'search_documents']
+PASS  mcp-knowledge: thiếu token -> 401
+PASS  mcp-actions: tools/list đủ công cụ ['create_credit_request']
+PASS  mcp-actions: thiếu token -> 401
+PASS  chữ ký sai -> 401
+PASS  alg=none -> 401
+PASS  token hết hạn -> 401
+PASS  viewer đọc CRM được
+PASS  viewer read_erp bị từ chối ở MCP (không lộ mã đơn)
+PASS  analyst read_erp được
+PASS  query_gold trả gold_version=17
+PASS  get_lineage có phiên bản công bố
+PASS  vai research tìm thấy DOC-CREDIT-02
+PASS  viewer không xem được tài liệu analyst (DOC-CREDIT-05)
+PASS  analyst xem được DOC-CREDIT-05
+PASS  viewer tạo yêu cầu bị từ chối, 0 dòng
+PASS  idempotency: 2 lần gọi -> 1 dòng, cùng mã R-788344379
+PASS  số tiền > 5 tỷ bị từ chối
+PASS  khách không tồn tại bị từ chối
+PASS  LiteLLM /mcp liệt kê 8 công cụ: ['mcp_actions-create_credit_request', 'mcp_data-describe_dataset', 'mcp_data-get_lineage', 'mcp_data-query_gold', 'mcp_data-read_crm', 'mcp_data-read_erp', 'mcp_knowledge-get_document', 'mcp_knowledge-search_documents']
+PASS  qua LiteLLM: viewer read_erp bị từ chối (JWT được chuyển tiếp)
+PASS  qua LiteLLM: analyst read_erp được
+PASS  agent card công khai (không cần token)
+PASS  gửi tác vụ không token -> 401
+PASS  tác vụ A2A completed, câu trả lời có trích dẫn tài liệu
+INFO  answer: Trần hạn mức tín dụng theo phân khúc được quy định cụ thể như sau: phân khúc SME là 400 triệu đồng [DOC-CREDIT-02], [DOC-CREDIT-11]; phân khúc mid là 2 tỷ đồng (hoặc 2000 triệu đồng) [DOC-CREDIT-02], [DOC-CREDIT-12]; và phân khúc enterprise là 10 tỷ đồng (hoặc 10000 triệu đồng) [DOC-CREDIT-02], [DOC-CREDIT-13]. Các yêu cầu đều không được vượt quá trần hạn mức của từng phân khúc [DOC-CREDIT-02].
+PASS  câu trả lời nêu đủ trần 400 triệu / 2 tỷ / 10 tỷ
+KẾT QUẢ: CP4 ĐẠT

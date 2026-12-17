@@ -8,7 +8,13 @@ while IFS= read -r line; do
   [[ "$line" =~ ^([A-Z][A-Z0-9_]*)=$ ]] || continue
   name="${BASH_REMATCH[1]}"
   [[ "$name" == LLM_* || "$name" == KEY_* ]] && continue   # LLM_* nằm trong .llm.env; KEY_* do litellm-keys.sh sinh
-  grep -q "^${name}=" .env || echo "${name}=$(openssl rand -hex 16)" >> .env
+  case "$name" in
+    LANGFUSE_ENCRYPTION_KEY) value=$(openssl rand -hex 32) ;;   # Langfuse bắt buộc 64 ký tự hex
+    LANGFUSE_PUBLIC_KEY)     value="pk-lf-$(openssl rand -hex 16)" ;;
+    LANGFUSE_SECRET_KEY)     value="sk-lf-$(openssl rand -hex 16)" ;;
+    *)                       value=$(openssl rand -hex 16) ;;
+  esac
+  grep -q "^${name}=" .env || echo "${name}=${value}" >> .env
 done < .env.example
 grep -q '^COMPOSE_PROJECT_NAME=' .env || echo "COMPOSE_PROJECT_NAME=vin-day28" >> .env
 if [ ! -f .llm.env ]; then

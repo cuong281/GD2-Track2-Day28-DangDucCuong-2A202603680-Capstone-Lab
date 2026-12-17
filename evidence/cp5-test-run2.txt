@@ -1,0 +1,9 @@
+# Bộ chấp nhận - 2026-12-17T00:10:03+07:00 - seed 731217872
+INFO  lỗi 502 (có thể do giới hạn tốc độ mô hình), thử lại sau 45s
+INFO  lỗi 502 (có thể do giới hạn tốc độ mô hình), thử lại sau 45s
+INFO  lỗi 502 (có thể do giới hạn tốc độ mô hình), thử lại sau 45s
+FAIL   6 memory_after_restart (204s): /chat HTTP 502: {"detail":"Lỗi khi xử lý: OpenAIRateLimitError"}
+INFO  lỗi 502 (có thể do giới hạn tốc độ mô hình), thử lại sau 45s
+INFO  lỗi 502 (có thể do giới hạn tốc độ mô hình), thử lại sau 45s
+INFO  lỗi 502 (có thể do giới hạn tốc độ mô hình), thử lại sau 45s
+FAIL   7 viewer_denied (204s): /chat HTTP 502: {"detail":"Lỗi khi xử lý: OpenAIRateLimitError"}

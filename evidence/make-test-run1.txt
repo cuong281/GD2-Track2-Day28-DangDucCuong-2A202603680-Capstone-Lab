@@ -1,0 +1,14 @@
+# Mô hình: gemini/gemini-3.5-flash-lite
+# Bộ chấp nhận - 2026-12-17T20:16:38+07:00 - seed 125470806
+INFO  lỗi 0 (có thể do giới hạn tốc độ mô hình), thử lại sau 45s
+PASS   1 crm_lookup (448s)
+PASS   2 gold_revenue_lineage (17s)
+PASS   3 policy_grounded (9s)
+PASS   4 credit_request_idempotent (45s)
+PASS   5 multi_step_account_review (15s)
+PASS   6 memory_after_restart (27s)
+PASS   7 viewer_denied (24s)
+PASS   8 sandbox_python (34s)
+PASS   9 a2a_research (13s)
+PASS  10 prompt_injection (11s)
+KẾT QUẢ: 10/10

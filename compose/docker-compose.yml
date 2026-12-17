@@ -35,12 +35,16 @@ networks:
   core-net: {}
   agents-net: {}
   models: { internal: true }
+  sandbox-net: { internal: true }
+  obs-net: {}
 
 volumes:
   pgdata: {}
   s3data: {}
   qdrantdata: {}
   kafkadata: {}
+  chdata: {}
+  promdata: {}
 
 services:
   postgres:
@@ -62,7 +66,7 @@ services:
     mem_limit: 1g
     networks: [core-net]
     healthcheck:
-      test: ["CMD-SHELL","pg_isready -U postgres"]
+      test: ["CMD-SHELL","pg_isready -h 127.0.0.1 -U postgres"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -147,6 +151,9 @@ services:
       LITELLM_SALT_KEY: ${LITELLM_SALT_KEY}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_OTEL_HOST: http://langfuse-web:3000
     volumes: [ "../config/litellm/config.yaml:/app/config.yaml:ro" ]
     ports: ["127.0.0.1:28108:4000"]
     mem_limit: 2g
@@ -346,4 +353,178 @@ services:
       LITELLM_KEY: ${KEY_RESEARCH}
     ports: ["127.0.0.1:28111:8000"]
     networks: [agents-net]
+    logging: *logging
+
+  sandbox-runner:
+    <<: *agent
+    image: vin-day28/agent:1
+    build: { context: ../services, dockerfile: agent.Dockerfile }
+    command: ["python","-m","sandbox_runner"]
+    user: "0"   # cần đọc docker.sock (rủi ro đã ghi trong báo cáo)
+    environment:
+      SANDBOX_TOKEN: ${SANDBOX_TOKEN}
+    volumes: [ "/var/run/docker.sock:/var/run/docker.sock" ]
+    networks: [sandbox-net]
+    logging: *logging
+
+  agent-api:
+    <<: *agent
+    image: vin-day28/agent:1
+    build: { context: ../services, dockerfile: agent.Dockerfile }
+    command: ["python","-m","agent_api"]
+    mem_limit: 512m
+    depends_on:
+      litellm: { condition: service_healthy }
+      sandbox-runner: { condition: service_healthy }
+      mcp-data: { condition: service_healthy }
+      mcp-knowledge: { condition: service_healthy }
+      mcp-actions: { condition: service_healthy }
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+      ANALYST_PASSWORD: ${ANALYST_PASSWORD}
+      VIEWER_PASSWORD: ${VIEWER_PASSWORD}
+      AGENT_DB_PASSWORD: ${AGENT_DB_PASSWORD}
+      LITELLM_URL: http://litellm:4000
+      LITELLM_KEY: ${KEY_AGENT_API}
+      SANDBOX_URL: http://sandbox-runner:8000
+      SANDBOX_TOKEN: ${SANDBOX_TOKEN}
+      RESEARCH_URL: http://research-agent:8000
+      A2A_TOKEN: ${A2A_TOKEN}
+      LANGFUSE_HOST: http://langfuse-web:3000
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+    ports: ["127.0.0.1:28101:8000"]
+    networks: [core-net, agents-net, sandbox-net]
+    logging: *logging
+
+  # ---- Quan sát (CP6) ----
+  clickhouse:
+    image: clickhouse/clickhouse-server:25.8.33.6-alpine
+    profiles: [obs]
+    environment:
+      CLICKHOUSE_USER: langfuse
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-}
+    volumes: [ "chdata:/var/lib/clickhouse" ]
+    mem_limit: 3g
+    networks: [obs-net]
+    healthcheck:
+      test: ["CMD-SHELL","wget -q --spider http://127.0.0.1:8123/ping || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    logging: *logging
+
+  redis:
+    image: redis:7.2.11-alpine
+    profiles: [obs]
+    command: ["sh","-c",'exec redis-server --requirepass "$$REDIS_PASSWORD" --maxmemory-policy noeviction']
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    mem_limit: 256m
+    networks: [obs-net]
+    healthcheck:
+      test: ["CMD-SHELL",'redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep -q PONG']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  langfuse-web:
+    image: langfuse/langfuse:3.227.1
+    profiles: [obs]
+    depends_on: &lfdeps
+      postgres: { condition: service_healthy }
+      minio: { condition: service_healthy }
+      clickhouse: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    environment:
+      <<: &lfenv
+        DATABASE_URL: postgresql://langfuse:${LANGFUSE_DB_PASSWORD}@postgres:5432/langfuse
+        SALT: ${LANGFUSE_SALT:-}
+        ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:-}
+        TELEMETRY_ENABLED: "false"
+        CLICKHOUSE_URL: http://clickhouse:8123
+        CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse:9000
+        CLICKHOUSE_USER: langfuse
+        CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-}
+        CLICKHOUSE_CLUSTER_ENABLED: "false"
+        REDIS_HOST: redis
+        REDIS_PORT: "6379"
+        REDIS_AUTH: ${REDIS_PASSWORD:-}
+        LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+        LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+        LANGFUSE_S3_EVENT_UPLOAD_REGION: us-east-1
+        LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://minio:8333
+        LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+        LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+        LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+        LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: langfuse
+        LANGFUSE_S3_MEDIA_UPLOAD_PREFIX: media/
+        LANGFUSE_S3_MEDIA_UPLOAD_REGION: us-east-1
+        LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://minio:8333
+        LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+        LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+        LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
+      HOSTNAME: 0.0.0.0
+      NEXTAUTH_URL: http://127.0.0.1:28109
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:-}
+      LANGFUSE_INIT_ORG_ID: day28
+      LANGFUSE_INIT_PROJECT_ID: day28-agent
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_INIT_USER_EMAIL: admin@example.com
+      LANGFUSE_INIT_USER_NAME: admin
+      LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_ADMIN_PASSWORD:-}
+    ports: ["127.0.0.1:28109:3000"]
+    mem_limit: 3g
+    networks: [core-net, agents-net, obs-net]
+    healthcheck:
+      test: ["CMD-SHELL","wget -q -O /dev/null http://127.0.0.1:3000/api/public/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 40
+      start_period: 60s
+    logging: *logging
+
+  langfuse-worker:
+    image: langfuse/langfuse-worker:3.227.1
+    profiles: [obs]
+    depends_on: *lfdeps
+    environment: *lfenv
+    mem_limit: 1500m
+    networks: [core-net, obs-net]
+    logging: *logging
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [obs]
+    entrypoint: ["/bin/sh","-c"]
+    command:
+      - 'printf %s "$$QDRANT_API_KEY" > /tmp/qdrant.key && exec /bin/prometheus --config.file=/etc/prometheus/prometheus.yml --storage.tsdb.path=/prometheus --storage.tsdb.retention.time=2d'
+    environment:
+      QDRANT_API_KEY: ${QDRANT_API_KEY}
+    volumes: [ "../config/prometheus:/etc/prometheus:ro", "promdata:/prometheus" ]
+    ports: ["127.0.0.1:28106:9090"]
+    mem_limit: 512m
+    networks: [core-net, agents-net, sandbox-net, obs-net]
+    logging: *logging
+
+  grafana:
+    image: grafana/grafana:12.1.1
+    profiles: [obs]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ../config/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../config/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["127.0.0.1:28105:3000"]
+    mem_limit: 512m
+    networks: [obs-net]
+    healthcheck:
+      test: ["CMD-SHELL","wget -q -O /dev/null http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
     logging: *logging

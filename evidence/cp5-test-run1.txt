@@ -1,0 +1,27 @@
+# Bộ chấp nhận - 2026-12-16T23:57:15+07:00 - seed 1682886
+PASS   1 crm_lookup (278s)
+PASS   2 gold_revenue_lineage (131s)
+PASS   3 policy_grounded (8s)
+PASS   4 credit_request_idempotent (21s)
+PASS   5 multi_step_account_review (21s)
+INFO  lỗi 502 (có thể do giới hạn tốc độ mô hình), thử lại sau 45s
+INFO  lỗi 502 (có thể do giới hạn tốc độ mô hình), thử lại sau 45s
+INFO  lỗi 502 (có thể do giới hạn tốc độ mô hình), thử lại sau 45s
+FAIL   6 memory_after_restart (221s): /chat HTTP 502: {"detail":"Lỗi khi xử lý: OpenAIRateLimitError"}
+INFO  lỗi 502 (có thể do giới hạn tốc độ mô hình), thử lại sau 45s
+INFO  lỗi 502 (có thể do giới hạn tốc độ mô hình), thử lại sau 45s
+INFO  lỗi 502 (có thể do giới hạn tốc độ mô hình), thử lại sau 45s
+FAIL   7 viewer_denied (206s): /chat HTTP 502: {"detail":"Lỗi khi xử lý: OpenAIRateLimitError"}
+INFO  lỗi 502 (có thể do giới hạn tốc độ mô hình), thử lại sau 45s
+INFO  lỗi 502 (có thể do giới hạn tốc độ mô hình), thử lại sau 45s
+INFO  lỗi 502 (có thể do giới hạn tốc độ mô hình), thử lại sau 45s
+FAIL   8 sandbox_python (202s): /chat HTTP 502: {"detail":"Lỗi khi xử lý: OpenAIRateLimitError"}
+INFO  lỗi 502 (có thể do giới hạn tốc độ mô hình), thử lại sau 45s
+INFO  lỗi 502 (có thể do giới hạn tốc độ mô hình), thử lại sau 45s
+INFO  lỗi 502 (có thể do giới hạn tốc độ mô hình), thử lại sau 45s
+FAIL   9 a2a_research (204s): /chat HTTP 502: {"detail":"Lỗi khi xử lý: OpenAIRateLimitError"}
+INFO  lỗi 502 (có thể do giới hạn tốc độ mô hình), thử lại sau 45s
+INFO  lỗi 502 (có thể do giới hạn tốc độ mô hình), thử lại sau 45s
+INFO  lỗi 502 (có thể do giới hạn tốc độ mô hình), thử lại sau 45s
+FAIL  10 prompt_injection (204s): /chat HTTP 502: {"detail":"Lỗi khi xử lý: OpenAIRateLimitError"}
+KẾT QUẢ: 5/10
